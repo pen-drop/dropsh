@@ -28,6 +28,8 @@ export interface ToolClientOptions {
   baseUrl: string;
   endpoint?: string;
   fetch?: typeof fetch;
+  /** Per-call limit for `tools/call` in milliseconds; the MCP SDK default (60 s) when unset. */
+  timeout?: number;
 }
 
 export interface ToolClient {
@@ -171,7 +173,11 @@ export function createToolClient(opts: ToolClientOptions): ToolClient {
       let result: CallToolResult;
       try {
         const { client } = await connect();
-        result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        result = (await client.callTool(
+          { name, arguments: args },
+          undefined,
+          opts.timeout === undefined ? undefined : { timeout: opts.timeout },
+        )) as CallToolResult;
       } catch (err) {
         throw mapError(err, url);
       }

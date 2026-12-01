@@ -14,7 +14,7 @@ export interface TestTool {
   description?: string;
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
-  handler?: (args: Record<string, unknown>) => CallToolResult;
+  handler?: (args: Record<string, unknown>) => CallToolResult | Promise<CallToolResult>;
 }
 
 export interface TestServerOptions {

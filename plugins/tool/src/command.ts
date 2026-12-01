@@ -42,6 +42,7 @@ export function registerToolCommand(
             auth: ctx.auth,
             baseUrl: ctx.baseUrl,
             endpoint: options.endpoint,
+            ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
           });
           if (name === undefined) {
             const list = await client.list();
