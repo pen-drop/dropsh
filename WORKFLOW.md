@@ -1,38 +1,29 @@
 # dropsh — WORKFLOW
 
-Read the complete ticket and comments, then execute only the current state's section of its loaded
-GAIA owner. `@gaia/workflow-step` owns the exactly-one-match lifecycle contract and multi-work order.
-This file selects context; the step-owning skills choose transitions and STOP at the state boundary.
+Invoke `bakers:bb-workflow` and follow it for the ticket's current state.
 
-## Loaded skills
+Repository conventions live in `CLAUDE.md`: all committed artifacts are English; `pnpm run lint`,
+`pnpm run typecheck` and `pnpm test` pass before every commit; integration tests need a live DDEV
+instance. dropsh is a Node.js + TypeScript CLI (entity-agnostic Drupal 11 JSON:API helper), not a
+Drupal application.
 
-- @gaia/essential-skills
-- @gaia/method-context
-- @gaia/ddev-drupal-bug
-- @gaia/ddev-drupal-feature
-- @gaia/docs-authoring
+## bb-phase-provision
 
-`work:code` uses the two code owners; `@gaia/docs-authoring` supplies `work:docs` with proportional
-documentation checks. Helpers do not route.
+No per-worktree environment: `after_create` installs dependencies, nothing else. The integration
+target is the shared `dropsh-test` DDEV multisite, provisioned once on the host by a human with
+`pnpm run drupal:up` (torn down with `pnpm run drupal:down`); tests reach it over HTTP at the
+static `*.dropsh-test.ddev.site` URLs in `tests/integrations/helpers/config.ts`. If
+`pnpm run test:integration` cannot reach it, report that instead of provisioning from the run.
 
-## Skill set
-
-One or more entries, one per line; the first is the project default. With two or more listed,
-qualification asks which to use and records the answer as a `method:*` label.
-
-- `@gaia/method-context` → `references/superpowers.md`
-
-## Skills
-
-Binding under [Required skills](#required-skills). Apply all matching rows.
+## bb-phase-work
 
 | When | Skill |
 |---|---|
+| Ticket of type feature, bug or chore | `bakers:bb-recipe-superpowers` |
 
-## Checks
+## bb-phase-validate
 
-Apply all matching rows to the plan and final diff. Run commands from the repository root; deduplicate.
-Ticket-specific functional checks apply separately.
+Run commands from the repository root; deduplicate. Ticket-specific functional checks apply separately.
 
 | When | Command |
 |---|---|
@@ -41,29 +32,10 @@ Ticket-specific functional checks apply separately.
 | Any code change | `pnpm test` |
 | HTTP, auth or schema paths | `pnpm run test:integration` |
 
-### Setup
+## bb-phase-deliver
 
-| When | Setup |
-|---|---|
-| Skill availability | Agent environment's own installation and discovery facilities. |
-| `pnpm run test:integration` | `pnpm run drupal:up` provisions the shared `dropsh-test` DDEV multisite once on the host; `pnpm run drupal:down` tears it down. |
-
-## Required skills
-
-Selected skill-set entries, matching `Skills` rows, and `.prompt` values are **binding**: load every
-skill it requires before doing the work it governs. **Load** means invoke the skill and read its
-**complete** `SKILL.md`, then announce what you loaded. Equivalent reasoning, paraphrasing the method,
-or naming a skill afterwards does **not** count.
-
-**If a required skill is missing** — the value cannot be resolved, or a skill it names cannot be
-resolved or read — **stop and report the exact identifier that failed**. Stop *before* editing a file,
-committing, publishing a comment, asking for confirmation, or transitioning the ticket.
-
-## Standards
-
-Repository conventions live in `CLAUDE.md`: all committed artifacts are English; run `pnpm run lint`,
-`pnpm run typecheck` and `pnpm test` before every commit; integration tests require a live DDEV
-instance. dropsh is a Node.js + TypeScript CLI (entity-agnostic Drupal 11 JSON:API helper), not a
-Drupal application — there is no per-worktree DDEV; the integration target is the shared `dropsh-test`
-multisite. Commit format and MR target follow the release-branch model (`1.0.x` is the default MR
-target).
+Work lands through a pull request targeting the ticket's `base_branch`, by default `next`. The PR
+title must be a Conventional Commit (`pr-title.yml` enforces it): it becomes the squash commit, and
+the release version and notes derive from it. Pull requests into `next` squash; `next` -> `1.x`
+is a merge commit that publishes the release (see `.github/workflows/release.yml`). The `validate`
+workflow (lint, typecheck, test) must pass before merging.

@@ -1,0 +1,89 @@
+name: Release
+
+# Same model as designbook / bakers.build. Nothing is committed back to a branch, and every
+# workspace package (root CLI, plugins/*, packages/*) is published in lockstep under one version.
+# - push to next: publishes <last v* tag, patch + 1>-next.<run> to npm under the `next` dist-tag.
+# - merge commit on 1.x (the next -> 1.x PR): the version comes from the Conventional Commits
+#   since the last v* tag (scripts/release-version.mjs). Publishes it as `latest`, tags the merged
+#   commit and creates the GitHub release; its notes are the changelog.
+# - pull request into next or 1.x: the same plan and build as a dry run. Nothing is published,
+#   tagged or released; the job log shows the version, the notes and each tarball's contents.
+on:
+  push:
+    branches: [next, 1.x]
+  pull_request:
+    branches: [next, 1.x]
+
+permissions:
+  id-token: write # npm provenance
+  contents: write # tag + GitHub release
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version derives from the tags and the full history
+
+      - name: Plan version
+        id: plan
+        env:
+          # A pull request plans for its target branch; its merge ref has the PR head as HEAD^2.
+          BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          if [ "$BRANCH" = 1.x ]; then
+            commit=$(git rev-parse -q --verify 'HEAD^2') || { echo "::error::$GITHUB_SHA is not a merge; a release reaches 1.x through the merge commit of its pull request."; exit 1; }
+            version=$(node scripts/release-version.mjs "$commit" --notes "$RUNNER_TEMP/notes.md")
+            [ -n "$version" ] && cat "$RUNNER_TEMP/notes.md" || echo "::notice::Nothing to release since the last v* tag."
+            channel=latest
+            # Build and publish exactly the commit that gets the tag.
+            git checkout -q --detach "$commit"
+          else
+            commit=$GITHUB_SHA
+            last=$(git tag --merged HEAD --sort=-v:refname --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+            version=$(echo "${last#v}" | awk -F. '{print $1"."$2"."$3+1}')-next.$GITHUB_RUN_NUMBER
+            channel=next
+          fi
+          echo "::notice::$channel $version ($commit)"
+          { echo "commit=$commit"; echo "version=$version"; echo "channel=$channel"; } >> "$GITHUB_OUTPUT"
+
+      - name: Install pnpm
+        if: steps.plan.outputs.version != ''
+        uses: pnpm/action-setup@v4
+
+      - name: Use Node.js 20.x
+        if: steps.plan.outputs.version != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Build and publish to npm
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          CHANNEL: ${{ steps.plan.outputs.channel }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build && pnpm run build:packages && pnpm run build:plugins
+          # Bump root + every workspace package in lockstep; pnpm rewrites workspace:* to $VERSION on publish.
+          pnpm -r --include-workspace-root exec npm pkg set "version=$VERSION"
+          # A re-run after a failed tag step must not fail: pnpm skips versions already on npm.
+          pnpm -r --include-workspace-root publish --no-git-checks --access public --tag "$CHANNEL" $DRY_RUN
+
+      - name: Tag and create GitHub release
+        if: github.event_name == 'push' && steps.plan.outputs.channel == 'latest' && steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.plan.outputs.version }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: gh release create "$TAG" --target "$COMMIT" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

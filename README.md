@@ -748,10 +748,10 @@ pnpm run drupal:down
 
 ## Publishing
 
-The CLI and workspace packages are published together from the `1.x` branch:
+Releases run in GitHub Actions (`.github/workflows/release.yml`), the same model as designbook. Nothing is committed back to a branch; the CLI and all workspace packages are published in lockstep under one version.
 
-```bash
-pnpm run release
-```
+- Push to `next`: publishes `<last tag, patch + 1>-next.<run>` under the npm dist-tag `next`.
+- Merge the `next` -> `1.x` pull request: the version and release notes come from the Conventional Commits since the last `v*` tag (`scripts/release-version.mjs`). Publishes as `latest`, tags the merge commit and creates the GitHub release.
+- Pull requests into `next` or `1.x` run the same plan and build as a dry run; the job log shows the version, the notes and each tarball's contents.
 
-Run `npm login` first. `prepublishOnly` runs typecheck and build before publish.
+PR titles must be Conventional Commits (`pr-title.yml` enforces it); the squash commit takes the title, and only `feat`, `fix` and breaking changes bump the version. The workflow needs an `NPM_TOKEN` repository secret with publish rights for `dropsh` and `@dropsh/*`.

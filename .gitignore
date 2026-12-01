@@ -67,12 +67,13 @@ npm-debug.log*
 .codex
 .claude/worktrees
 
-# GAIA conductor: worktree dir + machine-local config overrides (never committed)
-.gaia-worktrees/
-.gaia/conductor.config.local.js
-# Runtime log + the backups `gaia upgrade` leaves beside a migrated config
-.gaia/log.txt
-.gaia/*.bak
-
-# GAIA transient run artifacts (reports, logs, probes) — reaped with the worktree.
-assets-ai/
+# bakers.build: transient agent evidence (screenshots, logs) of a ticket run — never committed.
+/assets-ai/
+# bakers.build: machine-local overrides and runtime files beside the committed project config.
+/.bakers/connection.config.js
+/.bakers/log.txt
+/.bakers/ui-refresh
+/.bakers/*.frozen.json
+/.bakers/*.bootstrapped.json
+/.bakers-worktrees/
+/.bakers/*.local.md
