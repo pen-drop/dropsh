@@ -20,7 +20,7 @@ export default {
   // level — NOT on a plugin descriptor's `with.hooks`.
   hooks: { after_create: "sh .bakers/after-create.sh" },
   addons: [
-    { use: "@bakers-build/addon-herdr-core" },
+    { use: "@bakers-build/addon-herdr" },
     // Forge tools (forge_fetch, forge_push, forge_pr_upsert, forge_checks, forge_merge) for runs;
     // the conductor authenticates with its own `gh` login.
     {
