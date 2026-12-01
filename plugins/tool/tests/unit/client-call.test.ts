@@ -1,5 +1,6 @@
 import { type AuthAdapter, AuthError, HttpError, ValidationError } from "dropsh/plugin";
-import { afterEach, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createToolClient, ToolCallError } from "../../src/client.js";
 import {
   startTestMcpServer,
@@ -154,5 +155,48 @@ describe("createToolClient call", () => {
     fail = false;
     expect((await client.list()).map((t) => t.name)).toEqual(["echo", "fail", "noargs"]);
     await client.close();
+  });
+});
+
+const SLOW: TestTool[] = [
+  {
+    name: "slow",
+    inputSchema: { type: "object" },
+    handler: () =>
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ content: [{ type: "text", text: "late" }] }), 300),
+      ),
+  },
+];
+
+describe("createToolClient call timeout", () => {
+  it("fails with -32001 when the call outlasts the configured timeout", async () => {
+    server = await startTestMcpServer(SLOW);
+    const client = createToolClient({ auth, baseUrl: server.baseUrl, timeout: 50 });
+    const err = await client.call("slow", {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpError);
+    expect((err as HttpError).body).toMatchObject({ code: -32001 });
+    await client.close();
+  });
+
+  it("waits for a slow call within the configured timeout", async () => {
+    server = await startTestMcpServer(SLOW);
+    const client = createToolClient({ auth, baseUrl: server.baseUrl, timeout: 2000 });
+    expect((await client.call("slow", {})).content).toEqual([{ type: "text", text: "late" }]);
+    await client.close();
+  });
+
+  it("leaves the SDK default when no timeout is set", async () => {
+    const spy = vi.spyOn(Client.prototype, "callTool");
+    try {
+      server = await startTestMcpServer(SLOW);
+      const client = createToolClient({ auth, baseUrl: server.baseUrl });
+      await client.call("slow", {});
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]?.[2]).toBeUndefined();
+      await client.close();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
