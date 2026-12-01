@@ -1,5 +1,5 @@
-import { type AuthAdapter, AuthError, HttpError, ValidationError } from "dropsh/plugin";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { type AuthAdapter, AuthError, HttpError, ValidationError } from "dropsh/plugin";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createToolClient, ToolCallError } from "../../src/client.js";
 import {

@@ -29,6 +29,12 @@ pnpm add dropsh @dropsh/plugin-tool
 `endpoint` is optional (default `/mcp`) and is appended to the connection's
 `base_url`, not to the JSON:API prefix.
 
+`timeout` is optional: the limit for one tool call (`tools/call`) in
+milliseconds, a positive integer, e.g. `with: { timeout: 600000 }`. Without it
+the MCP SDK default of 60 s applies, and a longer call fails with MCP error
+-32001 `Request timed out` (exit 5). Listing tools keeps the SDK default.
+`createToolClient` takes the same `timeout` option.
+
 ## Server requirements
 
 - `tool` and the modules providing your tools (e.g. `tool_belt`).

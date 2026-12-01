@@ -46,8 +46,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function run(args: string[]) {
-  server ??= await startTestMcpServer(TOOLS);
+async function run(args: string[], pluginOptions?: unknown, tools: TestTool[] = TOOLS) {
+  server ??= await startTestMcpServer(tools);
   const baseUrl = server.baseUrl;
   const stderr: string[] = [];
   const stdout: string[] = [];
@@ -60,7 +60,7 @@ async function run(args: string[]) {
     stderr: (s) => stderr.push(s),
   };
   const program = new Command().exitOverride();
-  toolPlugin().registerCommands?.(program, services);
+  toolPlugin(pluginOptions).registerCommands?.(program, services);
   await program.parseAsync(["node", "dropsh", "tool", ...args]);
   vi.mocked(process.stdout.write).mockRestore();
   const exitCode = process.exitCode ?? 0;
@@ -133,5 +133,31 @@ describe("dropsh tool", () => {
     expect(r.exitCode).toBe(5);
     expect(r.err?.error.message).toContain(`${server.baseUrl}/mcp`);
     expect(r.err?.error.message).toContain("is mcp_server enabled?");
+  });
+});
+
+const SLOW: TestTool[] = [
+  {
+    name: "slow",
+    inputSchema: { type: "object" },
+    handler: () =>
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ content: [{ type: "text", text: "late" }] }), 300),
+      ),
+  },
+];
+
+describe("dropsh tool with a timeout", () => {
+  it("exits 5 with E_HTTP -32001 when the call outlasts the timeout", async () => {
+    const r = await run(["slow"], { timeout: 50 }, SLOW);
+    expect(r.exitCode).toBe(5);
+    expect(r.err?.error.code).toBe("E_HTTP");
+    expect(r.err?.error).toMatchObject({ details: { body: { code: -32001 } } });
+  });
+
+  it("prints the result of a slow call within the timeout", async () => {
+    const r = await run(["slow"], { timeout: 2000 }, SLOW);
+    expect(r.exitCode).toBe(0);
+    expect(r.out).toEqual(["late"]);
   });
 });
